@@ -53,6 +53,8 @@ def converter_sem_threads(imagem_original):
 
     return imagem_final
 
+
+"""
 def converter_com_threads(imagem_original, quantidades_threads=4):
     largura, altura = imagem_original.size()
     imagem_final = Image.new("L", (largura, altura))
@@ -73,6 +75,46 @@ def converter_com_threads(imagem_original, quantidades_threads=4):
             args=(imagem_original, imagem_final, y_inicio, y_fim)
         )
 
+        threads.append(thread)
+        thread.start()
+
+    for thread in threads:
+        thread.join()
+
+    return imagem_final
+"""
+
+def converter_com_threads(imagem_original, quantidades_threads=4, altura_faixa=5):
+    largura, altura = imagem_original.size
+    imagem_final = Image.new("L", (largura, altura))
+
+    lock = threading.Lock()
+    proxima_faixa = 0
+
+    def trabalhador():
+        nonlocal proxima_faixa
+
+        while True:
+            with lock:
+                y_inicio = processar_faixa
+                proxima_faixa += altura_faixa
+
+            if y_inicio >= altura:
+                break
+
+            y_fim = min(y_inicio + altura_faixa, altura)
+
+            processar_faixa(
+                imagem_original,
+                imagem_final,
+                y_inicio,
+                y_fim
+            )
+
+    threads = []
+
+    for i in range(quantidades_threads):
+        thread = threading.Thread(target=trabalhador)
         threads.append(thread)
         thread.start()
 
@@ -119,4 +161,4 @@ def main():
     print(f"Erro ao processar a imagem: {erro}")
 
 if __name__ == "__main__":
-  converter_para_preto_e_branco_manual()
+  main()
