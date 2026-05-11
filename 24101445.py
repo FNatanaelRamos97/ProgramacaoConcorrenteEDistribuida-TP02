@@ -60,36 +60,6 @@ def salvar_imagem(imagem, caminho_saida):
     print(f"Imagem salva em: {caminho_saida}")
 
 
-"""
-def converter_com_threads(imagem_original, quantidades_threads=4):
-    largura, altura = imagem_original.size()
-    imagem_final = Image.new("L", (largura, altura))
-
-    threads = []
-    altura_faixa = altura // quantidades_threads
-
-    for i in range(quantidades_threads):
-        y_inicio = i * altura_faixa
-
-        if i == quantidades_threads - 1:
-            y_fim = altura
-        else:
-            y_fim = (i + 1) * altura_faixa
-
-        thread = threading.Thread(
-            target=processar_faixa, 
-            args=(imagem_original, imagem_final, y_inicio, y_fim)
-        )
-
-        threads.append(thread)
-        thread.start()
-
-    for thread in threads:
-        thread.join()
-
-    return imagem_final
-"""
-
 def converter_com_threads(imagem_original, quantidades_threads=4, altura_faixa=1):
     largura, altura = imagem_original.size
     imagem_final = Image.new("L", (largura, altura))
