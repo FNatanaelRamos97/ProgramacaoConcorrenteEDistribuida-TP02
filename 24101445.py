@@ -53,6 +53,12 @@ def converter_sem_threads(imagem_original):
 
     return imagem_final
 
+def salvar_imagem(imagem, caminho_saida):
+    imagem.save(caminho_saida)
+
+    print("Imagem convertida com sucesso!")
+    print(f"Imagem salva em: {caminho_saida}")
+
 
 """
 def converter_com_threads(imagem_original, quantidades_threads=4):
@@ -84,7 +90,7 @@ def converter_com_threads(imagem_original, quantidades_threads=4):
     return imagem_final
 """
 
-def converter_com_threads(imagem_original, quantidades_threads=4, altura_faixa=5):
+def converter_com_threads(imagem_original, quantidades_threads=4, altura_faixa=1):
     largura, altura = imagem_original.size
     imagem_final = Image.new("L", (largura, altura))
 
@@ -96,7 +102,7 @@ def converter_com_threads(imagem_original, quantidades_threads=4, altura_faixa=5
 
         while True:
             with lock:
-                y_inicio = processar_faixa
+                y_inicio = proxima_faixa
                 proxima_faixa += altura_faixa
 
             if y_inicio >= altura:
@@ -149,7 +155,7 @@ def main():
 
     print(f"Tempo com threads: {tempo_com_threads:.4f} segundos")
 
-    caminho_saida = escolher_caminho_saida
+    caminho_saida = escolher_caminho_saida()
 
     if not caminho_saida:
         print("Operação de salvamento cancelada.")
