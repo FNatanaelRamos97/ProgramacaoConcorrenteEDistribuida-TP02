@@ -2,91 +2,121 @@ from PIL import Image
 from tkinter import Tk, filedialog
 import threading
 import time
+import os
 
-def converter_para_preto_e_branco_manual():
-
-  try:
+def selecionar_imagem():
     root = Tk()
     root.withdraw()
 
-    caminho_imagem = filedialog.askopenfilename(
-      title = "Selecione uma imagem" # Alterar aqui posteriormente
-      filetypes = [("Imagens", "*.jpg *.jpeg *.png *.bmp *.gif"), ("Todos os arquivos", "*.*")]
+    # Mudar em: title = "Selecione uma imagem"
+    caminho = filedialog.askopenfilename(
+        title = "Selecione uma imagem",
+        filetypes = [
+            ("Imagens", "*.jpg *.jpeg *.png *.bmp *.gif"),
+            ("Todos os arquivos", "*.*")
+        ]
     )
 
-    if not caminho_imagem:
-      print("Nenhuma imagem selecionada.")
-      return
+    return caminho
 
-    imagem = Image.open(caminho_imagem) # Alterar aqui posteriormente
-    imagem = imagem.convert("RGB")
-    largura, altura = imagem.size
+def escolher_caminho_saida():
+    caminho = filedialog.asksaveasfilename(
+        title = "Salvar imagem em preto e branco",
+        defaultextension = ".png",
+        filetypes = [
+            ("PNG", "*.png"),
+            ("JPEG", "*.jpg"),
+            ("BMP", "*.bmp"),
+            ("Todos os arquivos", "*.*")
+        ]
+    )
 
-    # SEM THREADS
-    imagem_preto_branco = Image.new("L", (largura, altura))
+    return caminho
 
-    inicio_sem_threads = time.time()
+def calcular_luminacia(r, g, b):
+    return int(0.299 * r + 0.587 * g + 0.114 * b)
 
-    for x in range(largura):
-      for y in range(altura):
-        r, g, b = imagem.getpixel((x, y))
-        luminancia = int(0.299 * r + 0.587 * g + 0.114 * b)
-        imagem_preto_branco.putpixel((x, y), luminancia)
+def processar_faixa(imagem_original, imagem_final, y_inicio, y_fim):
+    largura, _ = imagem_original.size
 
-    fim_sem_threads = time.time()
+    for y in range(y_inicio, y_fim):
+        for x in range(largura):
+            r, g, b = imagem_original.getpixel((x, y))
+            luminancia = calcular_luminacia(r, g, b)
+            imagem_final.putpixel((x, y), luminancia)
 
-    # COM THREADS
-    imagem_preto_branco = Image.new("L", (largura, altura))
+def converter_sem_threads(imagem_original):
+    largura, altura = imagem_original.size
+    imagem_final = Image.new("L", (largura, altura))
+
+    processar_faixa(imagem_original, imagem_final, 0, altura)
+
+    return imagem_final
+
+def converter_com_threads(imagem_original, quantidades_threads=4):
+    largura, altura = imagem_original.size()
+    imagem_final = Image.new("L", (largura, altura))
+
     threads = []
-    quantidade_threads = 4
-    faixa = altura // quantidade_threads
+    altura_faixa = altura // quantidades_threads
 
-    def processar_faixa(y_inicio, y_fim):
-      for x in range(largura):
-        for y in range(y_inicio, y_fim):
-          r, g, b = imagem.getpixel((x, y))
-          luminancia = int(0.299 * r + 0.587 * g + 0.114 * b)
-          imagem_preto_branco.putpixel((x, y), luminancia)
+    for i in range(quantidades_threads):
+        y_inicio = i * altura_faixa
 
-    inicio_com_threades = time.time()
+        if i == quantidades_threads - 1:
+            y_fim = altura
+        else:
+            y_fim = (i + 1) * altura_faixa
 
-    for i in range(quantidade_threads):
-      y_inicio = i * faixa
+        thread = threading.Thread(
+            target=processar_faixa, 
+            args=(imagem_original, imagem_final, y_inicio, y_fim)
+        )
 
-      if i == quantidade_threads - 1:
-        y_fim = altura
-      else:
-        y_fim = (i + 1) * faixa
-
-      thread = threading.Thread(target=processar_faixa, args=(y_inicio, y_fim))
-      threads.append(thread)
-      thread.start()
+        threads.append(thread)
+        thread.start()
 
     for thread in threads:
-      thread.join()
+        thread.join()
 
-    fim_com_threads = time.time()
-
-    caminho_saida = filedialog.asksaveasfilename(
-        title = "Salvar imagem em preto em branco",
-        defaultextension=".jpg",
-        filetypes=[(("JPEG", ".*jpg"), ("PNG", "*.png"), ("Todos os arquivos", "*.*"))]
-    )
-
-    if not caminho_saida:
-      print("Operação de salvamento cancelada.")
-      return
-
-    imagem_preto_branco.save(caminho_saida)
-    print(f"Imagem convertida com sucesso! Salvo em: {caminho_saida}")
-    print(f"Tempo sem threads: {fim_sem_threads - inicio_sem_threads:.4f} segundos")
-    print(f"Tempo com threads: {fim_com_threads - inicio_com_threads:.4f} segundos")
-
-  except Exception as e:
-    print(f"Erro ao processar a imagem: {e}")
+    return imagem_final
 
 def main():
-  converter_para_preto_e_branco_manual()
+  try:
+    caminho_imagem = selecionar_imagem()
+
+    if not caminho_imagem:
+        print("Nenhuma imagem selecionada")
+        return
+
+    imagem_original = Image.open(caminho_imagem).convert("RGB")
+
+    print("Convertendo sem threads...")
+    inicio = time.time()
+    imagem_sem_threads = converter_sem_threads(imagem_original)
+    fim = time.time()
+    tempo_sem_threads = fim - inicio
+
+    print(f"Tempo sem threads: {tempo_sem_threads:.4f} segundos")
+
+    print("Convertendo com threads...")
+    inicio = time.time()
+    imagem_com_threads = converter_com_threads(imagem_original, quantidades_threads=4)
+    fim = time.time()
+    tempo_com_threads = fim - inicio
+
+    print(f"Tempo com threads: {tempo_com_threads:.4f} segundos")
+
+    caminho_saida = escolher_caminho_saida
+
+    if not caminho_saida:
+        print("Operação de salvamento cancelada.")
+        return
+
+    salvar_imagem(imagem_com_threads, caminho_saida)
+
+  except Exception as erro:
+    print(f"Erro ao processar a imagem: {erro}")
 
 if __name__ == "__main__":
   converter_para_preto_e_branco_manual()
